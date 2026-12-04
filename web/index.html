@@ -3,36 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Patrimonio industriale e ricerca AI</title>
+<title>Patrimonio industriale – Val di Scalve</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
-  :root { --bg:#f3f6f7; --ink:#14282e; --accent:#0b6e8a; --line:#c9d6da; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#10191c; --ink:#e6eef0; --accent:#4fc1de; --line:#2b3d42; } }
-  html, body { height:100%; margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  :root { --bg:#f3f6f7; --ink:#14282e; --accent:#0b6e8a; --line:#c9d6da; --muted:#5b6f75; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10191c; --ink:#e6eef0; --accent:#4fc1de; --line:#2b3d42; --muted:#9db0b6; } }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  #app { display:flex; height:100%; }
+  aside { width:330px; flex:none; overflow-y:auto; border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:14px; }
+  #mapwrap { flex:1; position:relative; min-width:0; }
   #map { position:absolute; inset:0; }
-  .box { background:var(--bg); border:1px solid var(--line); border-radius:8px; }
-  form { position:absolute; top:12px; left:12px; right:12px; max-width:480px; display:flex; gap:8px; padding:8px; }
-  input[type=text] { flex:1; font:inherit; color:inherit; background:transparent; border:0; outline:0; padding:6px; }
-  button { font:inherit; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 14px; cursor:pointer; }
-  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #msg { position:absolute; bottom:24px; left:12px; padding:8px 12px; max-width:calc(100% - 200px); }
-  #legend { position:absolute; bottom:24px; right:12px; padding:10px 12px; font-size:14px; }
-  #legend h2 { margin:0 0 6px; font-size:14px; }
-  #legend label { display:flex; align-items:center; gap:8px; padding:2px 0; cursor:pointer; }
+  h1 { font-size:17px; margin:0; }
+  h2 { font-size:14px; margin:0 0 6px; }
+  section { border-top:1px solid var(--line); padding-top:12px; }
+  input[type=text], select { width:100%; font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:6px; padding:7px 8px; }
+  button { font:inherit; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; gap:6px; }
+  .row > input { flex:1; }
+  label.cat { display:flex; align-items:center; gap:8px; padding:3px 0; cursor:pointer; }
   .dot { width:12px; height:12px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); flex:none; }
-  @media (max-width:600px) { #msg { max-width:calc(100% - 24px); bottom:130px; } }
+  ul.list { list-style:none; margin:8px 0 0; padding:0; max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; }
+  ul.list li button { all:unset; display:block; width:100%; box-sizing:border-box; padding:6px 8px; cursor:pointer; font-size:14px; }
+  ul.list li button:hover, ul.list li button:focus-visible { background:var(--line); }
+  .muted { color:var(--muted); font-size:13px; margin:6px 0 0; }
+  summary { cursor:pointer; font-weight:600; font-size:14px; }
+  .tools { position:absolute; top:10px; right:50px; display:flex; gap:6px; z-index:2; }
+  .tools button { background:var(--bg); color:var(--ink); border:1px solid var(--line); }
+  #printHead { display:none; }
+  @media (max-width:760px) {
+    #app { flex-direction:column-reverse; }
+    aside { width:100%; height:42%; border-right:0; border-top:1px solid var(--line); }
+  }
+  @media print {
+    aside, .tools, .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { display:none !important; }
+    #app { display:block; height:auto; }
+    #mapwrap { height:78vh; }
+    #printHead { display:block; padding:0 0 8px; }
+    #printHead h1 { font-size:18px; }
+    #printLegend { display:flex; gap:16px; font-size:13px; margin-top:4px; }
+  }
 </style>
 </head>
 <body>
-<div id="map"></div>
-<form id="f" class="box">
-  <input type="text" id="q" placeholder="Es. castelli vicino a Malcesine entro 10 km" aria-label="Domanda sulla mappa" required>
-  <button>Cerca</button>
-</form>
-<div id="msg" class="box" role="status">Scrivi una richiesta per filtrare la mappa.</div>
-<div id="legend" class="box">
-  <h2>Legenda</h2>
-  <div id="items"></div>
+<div id="app">
+  <aside>
+    <h1>Patrimonio industriale<br><small style="font-weight:400;color:var(--muted)">Val di Scalve</small></h1>
+
+    <section>
+      <h2>Cerca un indirizzo</h2>
+      <form id="geoForm" class="row">
+        <input type="text" id="geoQ" placeholder="Es. Via Roma, Vilminore di Scalve" aria-label="Indirizzo" required>
+        <button>Cerca</button>
+      </form>
+      <ul id="geoRes" class="list" hidden></ul>
+      <p id="geoMsg" class="muted" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Filtra i punti</h2>
+      <input type="text" id="nameQ" placeholder="Filtra per nome" aria-label="Filtra per nome">
+      <div id="cats" style="margin-top:8px"></div>
+      <p id="count" class="muted" role="status"></p>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <section>
+      <h2>Sfondo</h2>
+      <select id="basemap" aria-label="Sfondo mappa">
+        <option value="osm">OpenStreetMap</option>
+        <option value="topo">Topografica (OpenTopoMap)</option>
+      </select>
+    </section>
+
+    <section>
+      <details>
+        <summary>Ricerca con AI (richiede il backend)</summary>
+        <form id="aiForm" class="row" style="margin-top:8px">
+          <input type="text" id="aiQ" placeholder="Es. castelli vicino a Malcesine" aria-label="Domanda per l'AI" required>
+          <button>Chiedi</button>
+        </form>
+        <p id="aiMsg" class="muted" role="status"></p>
+      </details>
+    </section>
+  </aside>
+
+  <div id="mapwrap">
+    <div id="printHead"><h1>Patrimonio industriale – Val di Scalve</h1><div id="printLegend"></div></div>
+    <div id="map"></div>
+    <div class="tools">
+      <button class="ghost" id="fit" title="Mostra tutti i punti">Estensione</button>
+      <button class="ghost" id="print" title="Stampa la mappa">Stampa</button>
+    </div>
+  </div>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -42,78 +107,145 @@ const CLASSES = [
   { label: "Centrale elettrica",   color: "#e07a1f" },
   { label: "Attività industriale", color: "#6a4c93" },
 ];
-const SEARCH_COLOR = "#0b6e8a";
 const empty = { type: "FeatureCollection", features: [] };
+const $ = id => document.getElementById(id);
+let ALL = [], marker = null;
+
+const BASEMAPS = {
+  osm:  { tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], attr: "© OpenStreetMap" },
+  topo: { tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"], attr: "© OpenTopoMap, © OpenStreetMap" },
+};
 
 const map = new maplibregl.Map({
   container: "map", center: [10.10, 45.99], zoom: 11.3,
+  preserveDrawingBuffer: true,           // serve per la stampa
   style: { version: 8,
-    sources: { osm: { type: "raster", tileSize: 256, attribution: "© OpenStreetMap",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] } },
-    layers: [{ id: "osm", type: "raster", source: "osm" }] }
+    sources: { base: { type: "raster", tileSize: 256, tiles: BASEMAPS.osm.tiles, attribution: BASEMAPS.osm.attr } },
+    layers: [{ id: "base", type: "raster", source: "base" }] }
 });
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+map.addControl(new maplibregl.FullscreenControl(), "top-right");
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
 
-function popup(e) {
-  const p = e.features[0].properties;
-  new maplibregl.Popup().setLngLat(e.lngLat).setText(`${p.nome} (${p.categoria})`).addTo(map);
+// --- Legenda e filtri per categoria -----------------------------------
+CLASSES.forEach(c => {
+  const l = document.createElement("label");
+  l.className = "cat";
+  l.innerHTML = `<input type="checkbox" checked data-cat><span class="dot" style="background:${c.color}"></span><span></span>`;
+  l.lastChild.textContent = c.label;
+  l.firstChild.dataset.cat = c.label;
+  l.firstChild.addEventListener("change", apply);
+  $("cats").appendChild(l);
+  const p = document.createElement("span");
+  p.innerHTML = `<span class="dot" style="background:${c.color};display:inline-block;vertical-align:-2px"></span> `;
+  p.append(c.label);
+  $("printLegend").appendChild(p);
+});
+$("nameQ").addEventListener("input", apply);
+
+function showPopup(f, lngLat) {
+  new maplibregl.Popup().setLngLat(lngLat || f.geometry.coordinates)
+    .setText(`${f.properties.nome} (${f.properties.categoria})`).addTo(map);
 }
 
-map.on("load", () => {
-  // Patrimonio industriale, colorato per categoria
-  map.addSource("patrimonio", { type: "geojson", data: "patrimonio_industriale.geojson" });
+function apply() {
+  const on = [...document.querySelectorAll("[data-cat]")].filter(x => x.checked).map(x => x.dataset.cat);
+  const q = $("nameQ").value.trim().toLowerCase();
+  const out = ALL.filter(f => on.includes(f.properties.categoria) && f.properties.nome.toLowerCase().includes(q));
+  if (map.getSource("patrimonio")) map.getSource("patrimonio").setData({ type: "FeatureCollection", features: out });
+  $("count").textContent = `${out.length} di ${ALL.length} punti`;
+  const ul = $("list"); ul.replaceChildren();
+  out.forEach(f => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.textContent = f.properties.nome;
+    b.addEventListener("click", () => { map.flyTo({ center: f.geometry.coordinates, zoom: 15 }); showPopup(f); });
+    li.appendChild(b); ul.appendChild(li);
+  });
+}
+
+function fitAll(feats) {
+  if (!feats.length) return;
+  const b = new maplibregl.LngLatBounds();
+  feats.forEach(f => b.extend(f.geometry.coordinates));
+  map.fitBounds(b, { padding: 60, maxZoom: 15 });
+}
+$("fit").addEventListener("click", () => fitAll(ALL));
+$("print").addEventListener("click", () => window.print());
+
+// --- Livelli ----------------------------------------------------------
+map.on("load", async () => {
   const match = ["match", ["get", "categoria"]];
   CLASSES.forEach(c => match.push(c.label, c.color));
   match.push("#888888");
+
+  map.addSource("patrimonio", { type: "geojson", data: empty });
   map.addLayer({ id: "patrimonio", type: "circle", source: "patrimonio",
     paint: { "circle-radius": 8, "circle-color": match, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
-
-  // Risultati della ricerca AI
   map.addSource("luoghi", { type: "geojson", data: empty });
   map.addLayer({ id: "luoghi", type: "circle", source: "luoghi",
-    paint: { "circle-radius": 8, "circle-color": SEARCH_COLOR, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
+    paint: { "circle-radius": 8, "circle-color": "#0b6e8a", "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
 
   ["patrimonio", "luoghi"].forEach(id => {
-    map.on("click", id, popup);
+    map.on("click", id, e => showPopup(e.features[0], e.lngLat));
     map.on("mouseenter", id, () => map.getCanvas().style.cursor = "pointer");
     map.on("mouseleave", id, () => map.getCanvas().style.cursor = "");
   });
 
-  // Legenda con accensione/spegnimento delle categorie
-  const items = document.getElementById("items");
-  CLASSES.forEach(c => {
-    const l = document.createElement("label");
-    l.innerHTML = `<input type="checkbox" checked><span class="dot" style="background:${c.color}"></span>${c.label}`;
-    l.firstChild.addEventListener("change", () => {
-      const off = [...items.querySelectorAll("label")].filter(x => !x.firstChild.checked)
-        .map(x => x.textContent.trim());
-      map.setFilter("patrimonio", off.length ? ["!", ["in", ["get", "categoria"], ["literal", off]]] : null);
-    });
-    items.appendChild(l);
-  });
-  const s = document.createElement("div");
-  s.style.cssText = "display:flex;align-items:center;gap:8px;padding:2px 0 0 24px";
-  s.innerHTML = `<span class="dot" style="background:${SEARCH_COLOR}"></span>Risultati ricerca`;
-  items.appendChild(s);
+  try {
+    ALL = (await (await fetch("patrimonio_industriale.geojson")).json()).features;
+    apply();
+  } catch (e) { $("count").textContent = "Impossibile caricare i dati."; }
 });
 
-document.getElementById("f").addEventListener("submit", async e => {
+// --- Sfondo -----------------------------------------------------------
+$("basemap").addEventListener("change", e => {
+  const b = BASEMAPS[e.target.value];
+  map.removeLayer("base"); map.removeSource("base");
+  map.addSource("base", { type: "raster", tileSize: 256, tiles: b.tiles, attribution: b.attr });
+  map.addLayer({ id: "base", type: "raster", source: "base" }, "patrimonio");
+});
+
+// --- Ricerca indirizzi (Nominatim / OpenStreetMap) ---------------------
+$("geoForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const msg = document.getElementById("msg");
-  msg.textContent = "Elaboro…";
+  const msg = $("geoMsg"), ul = $("geoRes");
+  msg.textContent = "Cerco…"; ul.hidden = true; ul.replaceChildren();
+  try {
+    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=it&q="
+      + encodeURIComponent($("geoQ").value);
+    const res = await (await fetch(url, { headers: { "Accept-Language": "it" } })).json();
+    if (!res.length) { msg.textContent = "Nessun risultato. Prova ad aggiungere il comune."; return; }
+    msg.textContent = `${res.length} risultati: scegline uno.`;
+    ul.hidden = false;
+    res.forEach(r => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.textContent = r.display_name;
+      b.addEventListener("click", () => {
+        const c = [parseFloat(r.lon), parseFloat(r.lat)];
+        if (marker) marker.remove();
+        marker = new maplibregl.Marker({ color: "#c0392b" }).setLngLat(c).addTo(map);
+        map.flyTo({ center: c, zoom: 16 });
+      });
+      li.appendChild(b); ul.appendChild(li);
+    });
+  } catch (err) { msg.textContent = "Ricerca indirizzi non disponibile. Riprova tra poco."; }
+});
+
+// --- Ricerca con AI (backend) -----------------------------------------
+$("aiForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $("aiMsg"); msg.textContent = "Elaboro…";
   try {
     const r = await fetch(`${window.API_URL}/api/chat`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: document.getElementById("q").value })
+      body: JSON.stringify({ message: $("aiQ").value })
     });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     map.getSource("luoghi").setData(d.geojson);
     msg.textContent = d.message;
-    if (d.geojson.features.length) {
-      const b = new maplibregl.LngLatBounds();
-      d.geojson.features.forEach(f => b.extend(f.geometry.coordinates));
-      map.fitBounds(b, { padding: 80, maxZoom: 12 });
-    }
+    fitAll(d.geojson.features);
   } catch (err) {
     msg.textContent = "Il backend non risponde. Controlla che sia avviato e che API_URL in config.js sia corretto.";
   }
