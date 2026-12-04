@@ -1,0 +1,12 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"nome":"Salò","categoria":"borgo"},"geometry":{"type":"Point","coordinates":[10.5222,45.6072]}},
+{"type":"Feature","properties":{"nome":"Sirmione","categoria":"borgo"},"geometry":{"type":"Point","coordinates":[10.6064,45.4915]}},
+{"type":"Feature","properties":{"nome":"Malcesine","categoria":"borgo"},"geometry":{"type":"Point","coordinates":[10.8097,45.7640]}},
+{"type":"Feature","properties":{"nome":"Limone sul Garda","categoria":"borgo"},"geometry":{"type":"Point","coordinates":[10.7910,45.8140]}},
+{"type":"Feature","properties":{"nome":"Castello Scaligero di Sirmione","categoria":"castello"},"geometry":{"type":"Point","coordinates":[10.6083,45.4930]}},
+{"type":"Feature","properties":{"nome":"Castello Scaligero di Malcesine","categoria":"castello"},"geometry":{"type":"Point","coordinates":[10.8090,45.7650]}},
+{"type":"Feature","properties":{"nome":"Rocca di Manerba","categoria":"castello"},"geometry":{"type":"Point","coordinates":[10.5560,45.5540]}},
+{"type":"Feature","properties":{"nome":"Spiaggia Giamaica","categoria":"spiaggia"},"geometry":{"type":"Point","coordinates":[10.6070,45.5010]}},
+{"type":"Feature","properties":{"nome":"Spiaggia di Gardone Riviera","categoria":"spiaggia"},"geometry":{"type":"Point","coordinates":[10.5600,45.6200]}},
+{"type":"Feature","properties":{"nome":"Monte Baldo","categoria":"montagna"},"geometry":{"type":"Point","coordinates":[10.8400,45.6900]}}
+]}
