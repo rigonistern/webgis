@@ -3,51 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mappa del Garda con AI</title>
+<title>Patrimonio industriale e ricerca AI</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
   :root { --bg:#f3f6f7; --ink:#14282e; --accent:#0b6e8a; --line:#c9d6da; color-scheme: light dark; }
   @media (prefers-color-scheme: dark) { :root { --bg:#10191c; --ink:#e6eef0; --accent:#4fc1de; --line:#2b3d42; } }
   html, body { height:100%; margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
   #map { position:absolute; inset:0; }
-  form { position:absolute; top:12px; left:12px; right:12px; max-width:480px; display:flex; gap:8px;
-         background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px; }
-  input { flex:1; font:inherit; color:inherit; background:transparent; border:0; outline:0; padding:6px; }
+  .box { background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  form { position:absolute; top:12px; left:12px; right:12px; max-width:480px; display:flex; gap:8px; padding:8px; }
+  input[type=text] { flex:1; font:inherit; color:inherit; background:transparent; border:0; outline:0; padding:6px; }
   button { font:inherit; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 14px; cursor:pointer; }
   button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #msg { position:absolute; bottom:24px; left:12px; background:var(--bg); border:1px solid var(--line);
-         border-radius:8px; padding:8px 12px; max-width:calc(100% - 24px); }
+  #msg { position:absolute; bottom:24px; left:12px; padding:8px 12px; max-width:calc(100% - 200px); }
+  #legend { position:absolute; bottom:24px; right:12px; padding:10px 12px; font-size:14px; }
+  #legend h2 { margin:0 0 6px; font-size:14px; }
+  #legend label { display:flex; align-items:center; gap:8px; padding:2px 0; cursor:pointer; }
+  .dot { width:12px; height:12px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); flex:none; }
+  @media (max-width:600px) { #msg { max-width:calc(100% - 24px); bottom:130px; } }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<form id="f">
-  <input id="q" placeholder="Es. castelli vicino a Malcesine entro 10 km" aria-label="Domanda sulla mappa" required>
+<form id="f" class="box">
+  <input type="text" id="q" placeholder="Es. castelli vicino a Malcesine entro 10 km" aria-label="Domanda sulla mappa" required>
   <button>Cerca</button>
 </form>
-<div id="msg" role="status">Scrivi una richiesta per filtrare la mappa.</div>
+<div id="msg" class="box" role="status">Scrivi una richiesta per filtrare la mappa.</div>
+<div id="legend" class="box">
+  <h2>Legenda</h2>
+  <div id="items"></div>
+</div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="config.js"></script>
 <script>
+const CLASSES = [
+  { label: "Centrale elettrica",   color: "#e07a1f" },
+  { label: "Attività industriale", color: "#6a4c93" },
+];
+const SEARCH_COLOR = "#0b6e8a";
 const empty = { type: "FeatureCollection", features: [] };
+
 const map = new maplibregl.Map({
-  container: "map",
-  center: [10.65, 45.65], zoom: 9.3,
+  container: "map", center: [10.10, 45.99], zoom: 11.3,
   style: { version: 8,
     sources: { osm: { type: "raster", tileSize: 256, attribution: "© OpenStreetMap",
       tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] } },
     layers: [{ id: "osm", type: "raster", source: "osm" }] }
 });
 
+function popup(e) {
+  const p = e.features[0].properties;
+  new maplibregl.Popup().setLngLat(e.lngLat).setText(`${p.nome} (${p.categoria})`).addTo(map);
+}
+
 map.on("load", () => {
+  // Patrimonio industriale, colorato per categoria
+  map.addSource("patrimonio", { type: "geojson", data: "patrimonio_industriale.geojson" });
+  const match = ["match", ["get", "categoria"]];
+  CLASSES.forEach(c => match.push(c.label, c.color));
+  match.push("#888888");
+  map.addLayer({ id: "patrimonio", type: "circle", source: "patrimonio",
+    paint: { "circle-radius": 8, "circle-color": match, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
+
+  // Risultati della ricerca AI
   map.addSource("luoghi", { type: "geojson", data: empty });
   map.addLayer({ id: "luoghi", type: "circle", source: "luoghi",
-    paint: { "circle-radius": 8, "circle-color": "#0b6e8a", "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
-  map.on("click", "luoghi", e => {
-    const p = e.features[0].properties;
-    new maplibregl.Popup().setLngLat(e.lngLat).setText(`${p.nome} (${p.categoria})`).addTo(map);
+    paint: { "circle-radius": 8, "circle-color": SEARCH_COLOR, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
+
+  ["patrimonio", "luoghi"].forEach(id => {
+    map.on("click", id, popup);
+    map.on("mouseenter", id, () => map.getCanvas().style.cursor = "pointer");
+    map.on("mouseleave", id, () => map.getCanvas().style.cursor = "");
   });
+
+  // Legenda con accensione/spegnimento delle categorie
+  const items = document.getElementById("items");
+  CLASSES.forEach(c => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" checked><span class="dot" style="background:${c.color}"></span>${c.label}`;
+    l.firstChild.addEventListener("change", () => {
+      const off = [...items.querySelectorAll("label")].filter(x => !x.firstChild.checked)
+        .map(x => x.textContent.trim());
+      map.setFilter("patrimonio", off.length ? ["!", ["in", ["get", "categoria"], ["literal", off]]] : null);
+    });
+    items.appendChild(l);
+  });
+  const s = document.createElement("div");
+  s.style.cssText = "display:flex;align-items:center;gap:8px;padding:2px 0 0 24px";
+  s.innerHTML = `<span class="dot" style="background:${SEARCH_COLOR}"></span>Risultati ricerca`;
+  items.appendChild(s);
 });
 
 document.getElementById("f").addEventListener("submit", async e => {
