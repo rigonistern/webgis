@@ -2,7 +2,7 @@ name: Deploy mappa su GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", "data/**"]
+    paths: ["web/**", "data/**", ".github/workflows/**"]
   workflow_dispatch:
 
 permissions:
@@ -10,15 +10,18 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
       - name: Valida il GeoJSON
-        run: python -c "import json; d=json.load(open('data/luoghi.geojson')); assert d['type']=='FeatureCollection'; print(len(d['features']),'feature OK')"
+        run: |
+          python3 -c "import json; d=json.load(open('web/patrimonio_industriale.geojson')); assert d['type']=='FeatureCollection'; print(len(d['features']),'feature OK')"
       - name: Imposta l'URL del backend
         env:
           API_URL: ${{ vars.API_URL }}
@@ -27,4 +30,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
-      - uses: actions/deploy-pages@v4
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
