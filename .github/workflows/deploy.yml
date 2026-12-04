@@ -1,0 +1,30 @@
+name: Deploy mappa su GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "data/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Valida il GeoJSON
+        run: python -c "import json; d=json.load(open('data/luoghi.geojson')); assert d['type']=='FeatureCollection'; print(len(d['features']),'feature OK')"
+      - name: Imposta l'URL del backend
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: echo "window.API_URL = '${API_URL}';" > web/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - uses: actions/deploy-pages@v4
